@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Smart Map — Learn by Lighting Up</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0a1a15;
+    --panel: #10251d;
+    --panel-2: #14301f;
+    --line: #234134;
+    --text: #e9f3ec;
+    --muted: #8fae9d;
+    --led-amber: #ffcc3d;
+    --led-green: #4be08a;
+    --copper: #c9884f;
+    --danger: #ff6b5e;
+  }
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1200px 600px at 15% -10%, rgba(75,224,138,0.08), transparent 60%),
+      radial-gradient(900px 500px at 90% 10%, rgba(255,204,61,0.06), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:'Space Grotesk', sans-serif;
+    line-height:1.55;
+  }
+  .mono{font-family:'JetBrains Mono', monospace;}
+  a{color:inherit;}
+  .wrap{max-width:1080px; margin:0 auto; padding:0 24px;}
+
+  /* circuit trace background lines */
+  .traces{
+    position:absolute; inset:0; pointer-events:none; z-index:0;
+    background-image:
+      linear-gradient(90deg, var(--line) 1px, transparent 1px),
+      linear-gradient(0deg, var(--line) 1px, transparent 1px);
+    background-size: 42px 42px;
+    opacity:0.12;
+  }
+
+  header{
+    position:sticky; top:0; z-index:50;
+    background:rgba(10,26,21,0.85);
+    backdrop-filter: blur(8px);
+    border-bottom:1px solid var(--line);
+  }
+  .nav{display:flex; align-items:center; justify-content:space-between; padding:16px 24px; max-width:1080px; margin:0 auto;}
+  .brand{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:0.02em; font-size:1.05rem;}
+  .brand .dot{width:10px; height:10px; border-radius:50%; background:var(--led-green); box-shadow:0 0 10px 2px var(--led-green);}
+  nav ul{list-style:none; display:flex; gap:26px; margin:0; padding:0; font-size:0.92rem;}
+  nav a{text-decoration:none; color:var(--muted); transition:color .2s;}
+  nav a:hover{color:var(--led-amber);}
+
+  section{position:relative; padding:88px 0; z-index:1;}
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace; text-transform:uppercase; letter-spacing:0.14em;
+    font-size:0.72rem; color:var(--copper); margin:0 0 14px;
+  }
+  h1{font-size:clamp(2.4rem,5vw,3.6rem); line-height:1.05; margin:0 0 20px; font-weight:700;}
+  h2{font-size:clamp(1.6rem,3vw,2.1rem); margin:0 0 14px; font-weight:600;}
+  p.lead{color:var(--muted); font-size:1.1rem; max-width:640px;}
+  p{color:var(--text);}
+
+  /* HERO */
+  .hero{padding-top:64px;}
+  .hero-grid{display:grid; grid-template-columns:1.1fr 0.9fr; gap:48px; align-items:center;}
+  @media(max-width:860px){.hero-grid{grid-template-columns:1fr;}}
+  .school{color:var(--muted); font-size:0.85rem; margin-bottom:26px;}
+  .cta-row{display:flex; gap:14px; margin-top:28px; flex-wrap:wrap;}
+  .btn{
+    display:inline-flex; align-items:center; gap:8px; padding:13px 22px; border-radius:8px;
+    font-family:'JetBrains Mono',monospace; font-size:0.85rem; text-decoration:none; cursor:pointer; border:1px solid transparent;
+  }
+  .btn-primary{background:var(--led-green); color:#06150f; font-weight:700;}
+  .btn-primary:hover{filter:brightness(1.08);}
+  .btn-ghost{border-color:var(--line); color:var(--text);}
+  .btn-ghost:hover{border-color:var(--copper);}
+
+  /* Signature interactive: switch + LED demo */
+  .board{
+    background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:36px;
+    display:flex; flex-direction:column; align-items:center; gap:22px;
+  }
+  .board-label{font-family:'JetBrains Mono',monospace; font-size:0.75rem; color:var(--muted); letter-spacing:0.08em;}
+  .switch-btn{
+    width:74px; height:74px; border-radius:50%; border:3px solid var(--copper);
+    background:#1a2f24; cursor:pointer; position:relative; transition:transform .08s;
+  }
+  .switch-btn:active{transform:scale(0.94);}
+  .switch-btn::after{
+    content:''; position:absolute; inset:14px; border-radius:50%; background:#0d2018;
+  }
+  .led{
+    width:36px; height:36px; border-radius:50%; background:#1c3427; border:2px solid #2c4a3a;
+    transition: box-shadow .25s, background .25s;
+  }
+  .led.on{ background:var(--led-amber); box-shadow:0 0 24px 6px rgba(255,204,61,0.75); }
+  .board-caption{font-size:0.85rem; color:var(--muted); text-align:center; max-width:220px;}
+
+  /* generic panel/card */
+  .card{background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:28px;}
+  .grid-2{display:grid; grid-template-columns:repeat(2,1fr); gap:22px;}
+  .grid-3{display:grid; grid-template-columns:repeat(3,1fr); gap:22px;}
+  @media(max-width:760px){.grid-2, .grid-3{grid-template-columns:1fr;}}
+
+  .step{display:flex; gap:16px; align-items:flex-start; margin-bottom:22px;}
+  .step .num{
+    font-family:'JetBrains Mono',monospace; color:var(--led-amber); font-weight:700; font-size:0.95rem;
+    border:1px solid var(--line); border-radius:6px; padding:4px 9px; flex-shrink:0;
+  }
+
+  /* PLAY & LEARN */
+  .qcard{
+    background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:26px; margin-bottom:22px;
+  }
+  .qtag{font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:var(--copper); text-transform:uppercase; letter-spacing:0.1em;}
+  .qtext{font-size:1.15rem; font-weight:600; margin:8px 0 18px;}
+  .answer-box{
+    margin-top:16px; padding:16px 18px; border-radius:10px; background:#0d2018; border:1px solid var(--led-green);
+    display:none; align-items:center; gap:12px;
+  }
+  .answer-box.show{display:flex;}
+  .answer-box .mini-led{width:18px; height:18px; border-radius:50%; background:var(--led-green); box-shadow:0 0 14px 4px rgba(75,224,138,0.7); flex-shrink:0;}
+
+  /* reaction game */
+  .reaction-zone{
+    height:120px; border-radius:10px; border:1px dashed var(--line); display:flex; align-items:center; justify-content:center;
+    cursor:pointer; font-family:'JetBrains Mono',monospace; font-size:0.9rem; color:var(--muted); transition:background .15s;
+  }
+  .reaction-zone.go{background:rgba(75,224,138,0.15); border-color:var(--led-green); color:var(--led-green); font-weight:700;}
+  .reaction-zone.wait{background:rgba(255,107,94,0.08);}
+
+  /* memory game */
+  .memgrid{display:grid; grid-template-columns:repeat(4,1fr); gap:10px; max-width:420px;}
+  .mcard{
+    aspect-ratio:1; background:#173327; border:1px solid var(--line); border-radius:8px; display:flex; align-items:center;
+    justify-content:center; cursor:pointer; font-size:1.4rem; user-select:none; transition:background .15s;
+  }
+  .mcard.flipped, .mcard.matched{background:#0d2018; border-color:var(--led-amber);}
+  .mcard.matched{opacity:0.55; cursor:default;}
+
+  /* quiz game */
+  .opt{
+    display:block; width:100%; text-align:left; padding:12px 16px; margin-bottom:9px; border-radius:8px;
+    background:#173327; border:1px solid var(--line); color:var(--text); cursor:pointer; font-family:inherit; font-size:0.95rem;
+  }
+  .opt:hover{border-color:var(--copper);}
+  .opt.correct{border-color:var(--led-green); background:rgba(75,224,138,0.12);}
+  .opt.wrong{border-color:var(--danger); background:rgba(255,107,94,0.12);}
+  .status-line{font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--muted); margin-top:10px;}
+
+  ul.plain{padding-left:20px; margin:0; color:var(--text);}
+  ul.plain li{margin-bottom:10px;}
+
+  footer{border-top:1px solid var(--line); padding:40px 0; color:var(--muted); font-size:0.85rem;}
+  footer .wrap{display:flex; justify-content:space-between; flex-wrap:wrap; gap:10px;}
+
+  .badge-row{display:flex; gap:10px; flex-wrap:wrap; margin-top:18px;}
+  .badge{font-family:'JetBrains Mono',monospace; font-size:0.72rem; padding:6px 12px; border:1px solid var(--line); border-radius:20px; color:var(--muted);}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="nav">
+    <div class="brand"><span class="dot"></span> SMART MAP</div>
+    <nav>
+      <ul>
+        <li><a href="#about">About</a></li>
+        <li><a href="#how">How It Works</a></li>
+        <li><a href="#play">Play &amp; Learn</a></li>
+        <li><a href="#components">Components</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <div class="school mono">PM SHRI JNV Monacherra, Hailakandi · Wahed Hussain Laskar</div>
+      <div class="eyebrow">Science &amp; Technology for a Sustainable Future</div>
+      <h1>Don't just read the map.<br>Make it light up.</h1>
+      <p class="lead">Smart Map turns Social Science into a hands-on experiment. Press a switch on the physical board, watch the right LED glow — then keep the learning going on the website, where every question is unlocked by winning a small game first.</p>
+      <div class="cta-row">
+        <a href="#play" class="btn btn-primary">Try a question →</a>
+        <a href="#how" class="btn btn-ghost">See how it works</a>
+      </div>
+      <div class="badge-row">
+        <span class="badge">Switch + LED hardware</span>
+        <span class="badge">Game-gated answers</span>
+        <span class="badge">Low-cost, easy to build</span>
+      </div>
+    </div>
+    <div class="board">
+      <div class="board-label mono">TRY IT — PRESS THE SWITCH</div>
+      <button class="switch-btn" id="demoSwitch" aria-label="Press switch"></button>
+      <div class="led" id="demoLed"></div>
+      <div class="board-caption">This is the whole idea, shrunk to one switch and one LED. The real board has one pair per question.</div>
+    </div>
+  </div>
+</section>
+
+<section id="about">
+  <div class="wrap">
+    <div class="eyebrow">01 — Why Smart Map Exists</div>
+    <h2>Textbooks tell you the answer. Smart Map makes you earn it.</h2>
+    <div class="grid-2">
+      <div class="card">
+        <p>Memorizing facts from a page rarely sticks. Smart Map instead challenges a child to think first — pressing a switch is a small bet on an answer, and a glowing LED is the payoff for getting it right, in the exact spot on the map where that answer lives.</p>
+      </div>
+      <div class="card">
+        <p>The goal is simple: make Social Science interactive using ordinary switches and LEDs, then stretch that same idea onto a website full of games, so the reward — and the learning — doesn't stop when the child puts the board down.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="eyebrow">02 — From Board to Browser</div>
+    <h2>Two parts, one loop: question → attempt → glow.</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3 class="mono" style="margin-top:0;">Physical Board</h3>
+        <div class="step"><div class="num">1</div><div>A question is printed on the board, with a switch underneath it.</div></div>
+        <div class="step"><div class="num">2</div><div>The child picks an answer and presses that switch.</div></div>
+        <div class="step"><div class="num">3</div><div>Correct switch → circuit completes → its LED lights up at that location. Wrong switch → nothing happens, so the child tries again.</div></div>
+        <div class="step" style="margin-bottom:0;"><div class="num">4</div><div>One battery, one switch-LED pair per question — simple wiring, no microcontroller required.</div></div>
+      </div>
+      <div class="card">
+        <h3 class="mono" style="margin-top:0;">Companion Website</h3>
+        <div class="step"><div class="num">1</div><div>The same kind of question appears on screen — but the answer is hidden.</div></div>
+        <div class="step"><div class="num">2</div><div>A short game sits in front of it: a memory match, a reaction test, a quick quiz round.</div></div>
+        <div class="step"><div class="num">3</div><div>Winning the game reveals the answer with a glowing "LED" animation — same reward, different device.</div></div>
+        <div class="step" style="margin-bottom:0;"><div class="num">4</div><div>Works on any phone, tablet, or computer — no physical board required to keep learning.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="play">
+  <div class="wrap">
+    <div class="eyebrow">03 — Play &amp; Learn</div>
+    <h2>Win the game. Light up the answer.</h2>
+    <p class="lead" style="margin-bottom:32px;">Three questions, three different games — this is the actual mechanic the write-up describes: play first, answer second.</p>
+
+    <!-- QUESTION 1: Reaction game -->
+    <div class="qcard">
+      <div class="qtag mono">Game 1 · Quick Switch</div>
+      <div class="qtext">Which gas do plants absorb from the air during photosynthesis?</div>
+      <p style="color:var(--muted); font-size:0.9rem; margin-top:-8px;">Wait for the zone to turn green, then click it as fast as you can — just like slapping a switch the instant you're sure.</p>
+      <div class="reaction-zone" id="reactZone">Click to arm the switch</div>
+      <div class="status-line" id="reactStatus"></div>
+      <div class="answer-box" id="reactAnswer"><span class="mini-led"></span> Carbon dioxide (CO₂) — absorbed through tiny pores called stomata.</div>
+    </div>
+
+    <!-- QUESTION 2: Memory match -->
+    <div class="qcard">
+      <div class="qtag mono">Game 2 · Circuit Match</div>
+      <div class="qtext">Which river is known as the lifeline of Assam?</div>
+      <p style="color:var(--muted); font-size:0.9rem; margin-top:-8px;">Flip cards to match every switch (🔘) with its LED (💡). Match all four pairs to complete the circuit.</p>
+      <div class="memgrid" id="memGrid"></div>
+      <div class="status-line" id="memStatus">0 / 4 pairs matched</div>
+      <div class="answer-box" id="memAnswer"><span class="mini-led"></span> The Brahmaputra — Assam's major river and lifeline.</div>
+    </div>
+
+    <!-- QUESTION 3: Quiz round -->
+    <div class="qcard">
+      <div class="qtag mono">Game 3 · Speed Round</div>
+      <div class="qtext">Bonus question — get this one right in one try:</div>
+      <p style="color:var(--muted); font-size:0.9rem; margin-top:-8px;">What is the main reason Smart Map uses LEDs instead of just printing answers on the board?</p>
+      <div id="quizOpts"></div>
+      <div class="status-line" id="quizStatus"></div>
+      <div class="answer-box" id="quizAnswer"><span class="mini-led"></span> Correct — instant visual feedback turns a right answer into a small, memorable reward.</div>
+    </div>
+  </div>
+</section>
+
+<section id="purpose">
+  <div class="wrap">
+    <div class="eyebrow">04 — What the Website Adds</div>
+    <h2>Everything the board can't fit.</h2>
+    <div class="grid-3">
+      <div class="card"><strong class="mono" style="color:var(--led-amber);">More questions</strong><p>Not limited by how many switches can fit on one board.</p></div>
+      <div class="card"><strong class="mono" style="color:var(--led-amber);">Better retention</strong><p>Active play and rewards stick in memory longer than passive reading.</p></div>
+      <div class="card"><strong class="mono" style="color:var(--led-amber);">Wider reach</strong><p>Any child with a phone or computer can play, with or without the physical board.</p></div>
+    </div>
+  </div>
+</section>
+
+<section id="components">
+  <div class="wrap">
+    <div class="eyebrow">05 — What's Inside</div>
+    <div class="grid-2">
+      <div class="card">
+        <h3 class="mono" style="margin-top:0;">Hardware</h3>
+        <ul class="plain">
+          <li>Push-button switches — one per question</li>
+          <li>LEDs — one per correct answer location</li>
+          <li>Connecting wires</li>
+          <li>Battery (power source)</li>
+          <li>Printed or painted map board</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3 class="mono" style="margin-top:0;">Website</h3>
+        <ul class="plain">
+          <li>Question bank (Social Science topics)</li>
+          <li>Simple browser-based games per question</li>
+          <li>Answer-reveal with a glowing "LED" effect</li>
+          <li>Works on any device with a browser</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <div>Smart Map · PM SHRI Jawahar Navodaya Vidyalaya, Monacherra, Hailakandi</div>
+    <div>Theme: Science &amp; Technology for Sustainable Future · Sub-theme: Health &amp; Hygiene</div>
+  </div>
+</footer>
+
+<script>
+// ---- Hero demo switch/LED ----
+const demoSwitch = document.getElementById('demoSwitch');
+const demoLed = document.getElementById('demoLed');
+demoSwitch.addEventListener('click', () => {
+  demoLed.classList.toggle('on');
+});
+
+// ---- Game 1: Reaction ----
+const reactZone = document.getElementById('reactZone');
+const reactStatus = document.getElementById('reactStatus');
+const reactAnswer = document.getElementById('reactAnswer');
+let reactState = 'idle'; // idle -> waiting -> go -> done
+let goTime = 0;
+let reactTimeout = null;
+
+reactZone.addEventListener('click', () => {
+  if (reactState === 'idle') {
+    reactState = 'waiting';
+    reactZone.classList.add('wait');
+    reactZone.textContent = 'Wait for green...';
+    reactStatus.textContent = '';
+    const delay = 900 + Math.random() * 1600;
+    reactTimeout = setTimeout(() => {
+      reactState = 'go';
+      goTime = Date.now();
+      reactZone.classList.remove('wait');
+      reactZone.classList.add('go');
+      reactZone.textContent = 'CLICK NOW';
+    }, delay);
+  } else if (reactState === 'waiting') {
+    clearTimeout(reactTimeout);
+    reactState = 'idle';
+    reactZone.classList.remove('wait');
+    reactZone.textContent = 'Too early — click to try again';
+    reactStatus.textContent = 'Jumped the switch. Wait for the green zone.';
+  } else if (reactState === 'go') {
+    const rt = Date.now() - goTime;
+    reactState = 'done';
+    reactZone.classList.remove('go');
+    reactZone.textContent = 'Reaction: ' + rt + ' ms';
+    reactStatus.textContent = rt < 600 ? 'Nice reflexes — switch pressed!' : 'Switch pressed (a little slow, but it counts).';
+    reactAnswer.classList.add('show');
+  }
+});
+
+// ---- Game 2: Memory match ----
+const memGrid = document.getElementById('memGrid');
+const memStatus = document.getElementById('memStatus');
+const memAnswer = document.getElementById('memAnswer');
+const icons = ['🔘','🔘','💡','💡','🔋','🔋','🧭','🧭'];
+let deck = [...icons].sort(() => Math.random() - 0.5);
+let flipped = [];
+let matchedCount = 0;
+let lock = false;
+
+deck.forEach((icon, i) => {
+  const cell = document.createElement('div');
+  cell.className = 'mcard';
+  cell.dataset.icon = icon;
+  cell.dataset.index = i;
+  cell.textContent = '';
+  cell.addEventListener('click', () => {
+    if (lock || cell.classList.contains('flipped') || cell.classList.contains('matched')) return;
+    cell.classList.add('flipped');
+    cell.textContent = icon;
+    flipped.push(cell);
+    if (flipped.length === 2) {
+      lock = true;
+      const [a, b] = flipped;
+      if (a.dataset.icon === b.dataset.icon) {
+        a.classList.add('matched');
+        b.classList.add('matched');
+        matchedCount++;
+        memStatus.textContent = matchedCount + ' / 4 pairs matched';
+        flipped = [];
+        lock = false;
+        if (matchedCount === 4) {
+          memAnswer.classList.add('show');
+          memStatus.textContent = 'Circuit complete — all 4 pairs matched!';
+        }
+      } else {
+        setTimeout(() => {
+          a.classList.remove('flipped'); a.textContent = '';
+          b.classList.remove('flipped'); b.textContent = '';
+          flipped = [];
+          lock = false;
+        }, 700);
+      }
+    }
+  });
+  memGrid.appendChild(cell);
+});
+
+// ---- Game 3: Quiz ----
+const quizOpts = document.getElementById('quizOpts');
+const quizStatus = document.getElementById('quizStatus');
+const quizAnswer = document.getElementById('quizAnswer');
+const options = [
+  { text: 'It looks more decorative on the board', correct: false },
+  { text: 'It gives instant visual feedback and makes a correct answer feel rewarding', correct: true },
+  { text: 'LEDs are the only component that was available', correct: false }
+];
+let quizAnswered = false;
+options.forEach(opt => {
+  const btn = document.createElement('button');
+  btn.className = 'opt';
+  btn.textContent = opt.text;
+  btn.addEventListener('click', () => {
+    if (quizAnswered) return;
+    quizAnswered = true;
+    document.querySelectorAll('#quizOpts .opt').forEach(o => o.style.pointerEvents = 'none');
+    if (opt.correct) {
+      btn.classList.add('correct');
+      quizStatus.textContent = 'Correct on the first try!';
+      quizAnswer.classList.add('show');
+    } else {
+      btn.classList.add('wrong');
+      quizStatus.textContent = 'Not quite — try the next question below.';
+    }
+  });
+  quizOpts.appendChild(btn);
+});
+</script>
+
+</body>
+</html>
